@@ -14,7 +14,8 @@ class VerifyResult:
     error: str = ""
 
 
-def build_restore_command(cfg, target_db):
+def _mysql_base(cfg):
+    """Connection flags shared by every mysql call (host, port, user, TLS)."""
     mysql = cfg["mysql"]
     return [
         "mysql",
@@ -25,20 +26,17 @@ def build_restore_command(cfg, target_db):
         "--user",
         str(mysql["user"]),
         *ssl_flags(cfg),
-        target_db,
     ]
+
+
+def build_restore_command(cfg, target_db):
+    return [*_mysql_base(cfg), target_db]
 
 
 def _recreate_scratch_db(cfg):
     scratch = cfg["verify"]["scratch_database"]
-    mysql = cfg["mysql"]
     cmd = [
-        "mysql",
-        "--host",
-        str(mysql["host"]),
-        "--user",
-        str(mysql["user"]),
-        *ssl_flags(cfg),
+        *_mysql_base(cfg),
         "-e",
         f"DROP DATABASE IF EXISTS {scratch}; CREATE DATABASE {scratch};",
     ]
@@ -57,14 +55,8 @@ def _restore(cfg, target_db, backup_path):
 
 
 def _list_tables(cfg, database):
-    mysql = cfg["mysql"]
     cmd = [
-        "mysql",
-        "--host",
-        str(mysql["host"]),
-        "--user",
-        str(mysql["user"]),
-        *ssl_flags(cfg),
+        *_mysql_base(cfg),
         "-N",
         "-e",
         f"SHOW TABLES from {database}",

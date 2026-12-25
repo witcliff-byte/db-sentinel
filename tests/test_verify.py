@@ -97,3 +97,28 @@ def test_health_report_suspicious_when_size_not_match(tmp_path):
     resultado = health_report(cfg, today=today)
 
     assert resultado == {"app_db": "suspicious"}
+
+
+def test_every_mysql_call_uses_the_configured_port(monkeypatch):
+    """verify used to drop --port on the scratch-db and SHOW TABLES calls."""
+    calls = []
+
+    class _Done:
+        stdout = "t1\n"
+
+    def fake_run(cmd, **kwargs):
+        calls.append(cmd)
+        return _Done()
+
+    monkeypatch.setattr("dbsentinel.verify.subprocess.run", fake_run)
+    monkeypatch.setattr("dbsentinel.verify._restore", lambda *a: None)
+    cfg = {
+        "mysql": {**CFG["mysql"], "port": 3307, "ssl": False},
+        "verify": {"scratch_database": "dbsentinel_verify"},
+    }
+    verify_backup(cfg, "unused.sql.gz")
+    assert len(calls) == 2
+    for cmd in calls:
+        assert cmd[cmd.index("--port") + 1] == "3307"
+    restore = build_restore_command(cfg, "x")
+    assert restore[restore.index("--port") + 1] == "3307"
